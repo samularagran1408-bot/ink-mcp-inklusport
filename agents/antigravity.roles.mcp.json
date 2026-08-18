@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "inklusport-usuario": {
+      "url": "http://127.0.0.1:8000/mcp"
+    },
+    "inklusport-entrenador": {
+      "url": "http://127.0.0.1:8001/mcp"
+    },
+    "inklusport-organizador": {
+      "url": "http://127.0.0.1:8002/mcp"
+    },
+    "inklusport-admin": {
+      "url": "http://127.0.0.1:8003/mcp"
+    }
+  }
+}

@@ -1,0 +1,112 @@
+"""Cliente HTTP hacia los microservicios de Inklusport.
+
+Las tools MCP no tocan bases de datos: llaman endpoints REST, como pidió
+la clase (Germán). Si el microservicio está caído, se devuelve un error
+estructurado para que el agente lo explique en lenguaje natural.
+"""
+
+from __future__ import annotations
+
+import sys
+from typing import Any, Optional
+
+import httpx
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+TIMEOUT_SEGUNDOS = 15.0
+
+
+def request_json(
+    method: str,
+    base_url: str,
+    path: str,
+    params: Optional[dict[str, Any]] = None,
+    json_body: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """Llama un microservicio y siempre devuelve un dict con success/via."""
+    url = f"{base_url.rstrip('/')}{path}"
+    verbo = method.upper()
+    print(f"👉 [HTTP] {verbo} {url} params={params or {}} body={json_body or {}}")
+    try:
+        with httpx.Client(timeout=TIMEOUT_SEGUNDOS) as client:
+            respuesta = client.request(
+                verbo,
+                url,
+                params=params,
+                json=json_body,
+            )
+    except httpx.ConnectError as exc:
+        return {
+            "success": False,
+            "via": "mcp",
+            "url": url,
+            "error": (
+                "Microservicio no alcanzable. ¿Está levantado Users (3002) "
+                f"o Sports (3003)? Detalle: {exc}"
+            ),
+        }
+    except Exception as exc:
+        return {
+            "success": False,
+            "via": "mcp",
+            "url": url,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+    if respuesta.status_code >= 300:
+        detalle: Any
+        try:
+            detalle = respuesta.json()
+        except Exception:
+            detalle = (respuesta.text or "")[:400]
+        return {
+            "success": False,
+            "via": "mcp",
+            "url": url,
+            "http": respuesta.status_code,
+            "error": detalle,
+        }
+
+    if respuesta.status_code == 204 or not (respuesta.text or "").strip():
+        datos: Any = None
+    else:
+        try:
+            datos = respuesta.json()
+        except Exception:
+            datos = {"raw": respuesta.text[:400]}
+
+    return {
+        "success": True,
+        "via": "mcp",
+        "url": url,
+        "http": respuesta.status_code,
+        "data": datos,
+    }
+
+
+def get_json(
+    base_url: str,
+    path: str,
+    params: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    """GET JSON a un microservicio. Siempre devuelve un dict con success/via."""
+    return request_json("GET", base_url, path, params=params)
+
+
+def post_json(base_url: str, path: str, json_body: dict[str, Any]) -> dict[str, Any]:
+    return request_json("POST", base_url, path, json_body=json_body)
+
+
+def put_json(base_url: str, path: str, json_body: dict[str, Any]) -> dict[str, Any]:
+    return request_json("PUT", base_url, path, json_body=json_body)
+
+
+def patch_json(base_url: str, path: str, json_body: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    return request_json("PATCH", base_url, path, json_body=json_body)
+
+
+def delete_json(base_url: str, path: str) -> dict[str, Any]:
+    return request_json("DELETE", base_url, path)
