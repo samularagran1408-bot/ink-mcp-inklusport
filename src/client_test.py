@@ -55,7 +55,8 @@ async def run_client_tests(base_url: str = DEFAULT_URL) -> bool:
     print(f"\n🚀 Conectando al servidor MCP en {mcp_endpoint}...")
 
     try:
-        async with streamable_http_client(mcp_endpoint) as (read_stream, write_stream):
+        async with streamable_http_client(mcp_endpoint) as streams:
+            read_stream, write_stream = streams[0], streams[1]
             async with ClientSession(read_stream, write_stream) as session:
                 print("🤝 Realizando handshake de inicialización...")
                 init_result = await session.initialize()

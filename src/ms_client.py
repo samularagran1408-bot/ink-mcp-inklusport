@@ -1,8 +1,7 @@
 """Cliente HTTP hacia los microservicios de Inklusport.
 
-Las tools MCP no tocan bases de datos: llaman endpoints REST, como pidió
-la clase (Germán). Si el microservicio está caído, se devuelve un error
-estructurado para que el agente lo explique en lenguaje natural.
+Las tools MCP no tocan bases de datos: llaman endpoints REST.
+Si hay Authorization en el request MCP, se reenvía (JWT del usuario).
 """
 
 from __future__ import annotations
@@ -12,11 +11,20 @@ from typing import Any, Optional
 
 import httpx
 
+from auth_ctx import get_authorization
+
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 TIMEOUT_SEGUNDOS = 15.0
+
+
+def _headers() -> Optional[dict[str, str]]:
+    auth = get_authorization()
+    if not auth:
+        return None
+    return {"Authorization": auth}
 
 
 def request_json(
@@ -29,7 +37,8 @@ def request_json(
     """Llama un microservicio y siempre devuelve un dict con success/via."""
     url = f"{base_url.rstrip('/')}{path}"
     verbo = method.upper()
-    print(f"👉 [HTTP] {verbo} {url} params={params or {}} body={json_body or {}}")
+    headers = _headers()
+    print(f"👉 [HTTP] {verbo} {url} params={params or {}} body={json_body or {}} auth={bool(headers)}")
     try:
         with httpx.Client(timeout=TIMEOUT_SEGUNDOS) as client:
             respuesta = client.request(
@@ -37,6 +46,7 @@ def request_json(
                 url,
                 params=params,
                 json=json_body,
+                headers=headers,
             )
     except httpx.ConnectError as exc:
         return {
@@ -92,7 +102,6 @@ def get_json(
     path: str,
     params: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    """GET JSON a un microservicio. Siempre devuelve un dict con success/via."""
     return request_json("GET", base_url, path, params=params)
 
 

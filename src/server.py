@@ -19,6 +19,7 @@ from mcp.server import MCPServer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from auth_ctx import AuthCaptureMiddleware, get_authorization
 from ms_client import get_json, patch_json, post_json, put_json
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -59,6 +60,9 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "listar_rutinas_publicadas",
         "listar_adaptaciones_deporte",
         "listar_rutinas_entrenador",
+        "crear_deporte",
+        "crear_rutina",
+        "publicar_rutina",
         "listar_discapacidades",
         "consultar_discapacidad",
         "registrar_discapacidad",
@@ -93,6 +97,8 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "listar_deportes",
         "consultar_usuario",
         "consultar_roles_por_email",
+        "listar_usuarios",
+        "buscar_usuarios",
         "listar_discapacidades",
         "consultar_discapacidad",
         "registrar_discapacidad",
@@ -101,6 +107,10 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "reactivar_discapacidad",
         "listar_rutinas_publicadas",
         "listar_adaptaciones_deporte",
+        "listar_rutinas_entrenador",
+        "crear_deporte",
+        "crear_rutina",
+        "publicar_rutina",
         "consultar_inscripciones",
     ],
     "all": [
@@ -116,9 +126,14 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "consultar_usuario",
         "consultar_inscripciones",
         "consultar_roles_por_email",
+        "listar_usuarios",
+        "buscar_usuarios",
         "listar_rutinas_publicadas",
         "listar_adaptaciones_deporte",
         "listar_rutinas_entrenador",
+        "crear_deporte",
+        "crear_rutina",
+        "publicar_rutina",
         "listar_discapacidades",
         "consultar_discapacidad",
         "registrar_discapacidad",
@@ -362,17 +377,18 @@ def create_server() -> MCPServer:
         @server.tool(
             name="consultar_usuario",
             description=(
-                "Consulta el perfil de un usuario de Inklusport por id "
-                "o por email. Solo lectura. Úsala para ver nombre, roles "
-                "y datos de perfil; no sirve para crear ni editar usuarios."
+                "Consulta el perfil de un usuario. Para el usuario autenticado "
+                "pasa 'me' (nunca pidas email ni ID). Un admin puede buscar a "
+                "otra persona por nombre con buscar_usuarios y luego usar el id "
+                "devuelto. Solo lectura."
             ),
         )
-        def consultar_usuario(user_id_o_email: str) -> dict[str, Any]:
+        def consultar_usuario(user_id_o_email: str = "me") -> dict[str, Any]:
             """GET /api/internal/users/{id} (si es email, resuelve el id antes)."""
-            clave = _texto(user_id_o_email)
+            clave = _texto(user_id_o_email) or "me"
             print(f"👉 [MCP Tool] Ejecutando consultar_usuario: {clave}")
-            if not clave:
-                return {"success": False, "via": "mcp", "error": "Indica un id o un email."}
+            if clave.lower() in ("me", "yo") and get_authorization():
+                return get_json(USERS_SERVICE_URL, "/api/users/perfil")
             if "@" in clave:
                 busqueda = get_json(
                     USERS_SERVICE_URL,
@@ -390,6 +406,15 @@ def create_server() -> MCPServer:
                         "error": f"No se encontró id para {clave}.",
                     }
                 clave = str(user_id)
+            if get_authorization():
+                autenticado = get_json(USERS_SERVICE_URL, f"/api/users/{clave}")
+                if autenticado.get("success"):
+                    return autenticado
+                propio = get_json(USERS_SERVICE_URL, "/api/users/perfil")
+                if propio.get("success"):
+                    datos = propio.get("data") if isinstance(propio.get("data"), dict) else {}
+                    if str(datos.get("id") or "") == clave or str(datos.get("email") or "").lower() == clave.lower():
+                        return propio
             return get_json(USERS_SERVICE_URL, f"/api/internal/users/{clave}")
 
     if _activa("consultar_inscripciones"):
@@ -397,18 +422,35 @@ def create_server() -> MCPServer:
         @server.tool(
             name="consultar_inscripciones",
             description=(
-                "Lista las inscripciones a eventos de un usuario (userId). "
-                "Úsala para ver a qué competencias está inscrito alguien."
+                "Lista las inscripciones a eventos de un usuario. "
+                "Si user_id queda vacío, el sistema usa al usuario de la sesión. "
+                "No pidas el ID al deportista."
             ),
         )
-        def consultar_inscripciones(user_id: str) -> dict[str, Any]:
+        def consultar_inscripciones(user_id: str = "") -> dict[str, Any]:
             """GET /api/registrations/user/{userId} en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando consultar_inscripciones: {user_id}")
-            if not _texto(user_id):
-                return {"success": False, "via": "mcp", "error": "Indica un user_id."}
+            clave = _texto(user_id)
+            if not clave or clave.lower() in ("me", "yo"):
+                propio = get_json(USERS_SERVICE_URL, "/api/users/perfil")
+                datos = propio.get("data") if isinstance(propio.get("data"), dict) else propio
+                if isinstance(datos, dict) and datos.get("id"):
+                    clave = str(datos["id"])
+                elif not propio.get("success"):
+                    return {
+                        "success": False,
+                        "via": "mcp",
+                        "error": "No pude resolver el perfil de la sesión.",
+                    }
+            print(f"👉 [MCP Tool] Ejecutando consultar_inscripciones: {clave}")
+            if not clave:
+                return {
+                    "success": False,
+                    "via": "mcp",
+                    "error": "No hay usuario de sesión para listar inscripciones.",
+                }
             return get_json(
                 SPORTS_SERVICE_URL,
-                f"/api/registrations/user/{user_id.strip()}",
+                f"/api/registrations/user/{clave}",
             )
 
     if _activa("consultar_roles_por_email"):
@@ -430,6 +472,48 @@ def create_server() -> MCPServer:
                 "/api/internal/users/roles-by-email",
                 params={"email": email.strip()},
             )
+
+    if _activa("listar_usuarios"):
+
+        @server.tool(
+            name="listar_usuarios",
+            description=(
+                "Lista usuarios de la plataforma (admin). Devuelve nombre, "
+                "roles y discapacidad. Úsala para un panorama o estadísticas "
+                "agregadas. No recites emails ni IDs al usuario final."
+            ),
+        )
+        def listar_usuarios(solo_activos: bool = False) -> dict[str, Any]:
+            """GET /api/admin/users o /api/admin/users/active."""
+            print("👉 [MCP Tool] Ejecutando listar_usuarios")
+            ruta = "/api/admin/users/active" if solo_activos else "/api/admin/users"
+            return get_json(USERS_SERVICE_URL, ruta)
+
+    if _activa("buscar_usuarios"):
+
+        @server.tool(
+            name="buscar_usuarios",
+            description=(
+                "Busca usuarios por nombre o discapacidad (admin). "
+                "Prefiere el nombre visible, nunca pidas el ID al administrador. "
+                "Úsala antes de consultar estadísticas de otra persona."
+            ),
+        )
+        def buscar_usuarios(nombre: str = "", discapacidad: str = "") -> dict[str, Any]:
+            """GET /api/admin/users/search."""
+            print(f"👉 [MCP Tool] Ejecutando buscar_usuarios: {nombre}")
+            params: dict[str, Any] = {}
+            if _texto(nombre):
+                params["name"] = _texto(nombre)
+            if _texto(discapacidad):
+                params["disability"] = _texto(discapacidad)
+            if not params:
+                return {
+                    "success": False,
+                    "via": "mcp",
+                    "error": "Indica un nombre o una discapacidad para buscar.",
+                }
+            return get_json(USERS_SERVICE_URL, "/api/admin/users/search", params=params)
 
     if _activa("listar_rutinas_publicadas"):
 
@@ -472,15 +556,114 @@ def create_server() -> MCPServer:
                 "Úsala en el agente de entrenador para revisar su catálogo."
             ),
         )
-        def listar_rutinas_entrenador(trainer_id: str) -> dict[str, Any]:
+        def listar_rutinas_entrenador(trainer_id: str = "") -> dict[str, Any]:
             """GET /api/routines/trainer/{trainerId} en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando listar_rutinas_entrenador: {trainer_id}")
-            if not _texto(trainer_id):
-                return {"success": False, "via": "mcp", "error": "Indica un trainer_id."}
+            clave = _texto(trainer_id)
+            if not clave or clave.lower() in ("me", "yo"):
+                propio = get_json(USERS_SERVICE_URL, "/api/users/perfil")
+                datos = propio.get("data") if isinstance(propio.get("data"), dict) else propio
+                if isinstance(datos, dict) and datos.get("id"):
+                    clave = str(datos["id"])
+            print(f"👉 [MCP Tool] Ejecutando listar_rutinas_entrenador: {clave}")
+            if not clave:
+                return {
+                    "success": False,
+                    "via": "mcp",
+                    "error": "No pude resolver el entrenador de la sesión.",
+                }
             return get_json(
                 SPORTS_SERVICE_URL,
-                f"/api/routines/trainer/{trainer_id.strip()}",
+                f"/api/routines/trainer/{clave}",
             )
+
+    if _activa("crear_deporte"):
+
+        @server.tool(
+            name="crear_deporte",
+            description=(
+                "Crea un deporte en el catálogo. Requiere name (mínimo 3 caracteres). "
+                "Opcional: description, difficulty, required_materials. "
+                "Para entrenador o admin. Pide confirmación antes de ejecutar."
+            ),
+        )
+        def crear_deporte(
+            name: str,
+            description: str = "",
+            difficulty: str = "",
+            required_materials: str = "",
+            is_active: bool = True,
+        ) -> dict[str, Any]:
+            """POST /api/sports en ink-ms-sports."""
+            print(f"👉 [MCP Tool] Ejecutando crear_deporte: {name}")
+            return post_json(
+                SPORTS_SERVICE_URL,
+                "/api/sports",
+                {
+                    "name": _texto(name),
+                    "description": description,
+                    "difficulty": difficulty,
+                    "requiredMaterials": required_materials,
+                    "isActive": is_active,
+                },
+            )
+
+    if _activa("crear_rutina"):
+
+        @server.tool(
+            name="crear_rutina",
+            description=(
+                "Crea una rutina de entrenador en borrador. Requiere name. "
+                "Opcional: sport_id, description, disability_focus, level, "
+                "duration_minutes, exercises_json, max_capacity. "
+                "El trainer_id se toma de la sesión si se omite. "
+                "Después puedes publicarla con publicar_rutina."
+            ),
+        )
+        def crear_rutina(
+            name: str,
+            sport_id: int = 0,
+            description: str = "",
+            disability_focus: str = "",
+            level: str = "beginner",
+            duration_minutes: int = 35,
+            exercises_json: str = "",
+            max_capacity: int = 20,
+            trainer_id: str = "",
+        ) -> dict[str, Any]:
+            """POST /api/routines en ink-ms-sports."""
+            print(f"👉 [MCP Tool] Ejecutando crear_rutina: {name}")
+            cuerpo: dict[str, Any] = {
+                "name": _texto(name),
+                "description": description,
+                "disabilityFocus": disability_focus,
+                "level": level or "beginner",
+                "durationMinutes": duration_minutes or 35,
+                "maxCapacity": max_capacity or 20,
+            }
+            if sport_id:
+                cuerpo["sportId"] = sport_id
+            if _texto(exercises_json):
+                cuerpo["exercisesJson"] = _texto(exercises_json)
+            if _texto(trainer_id):
+                cuerpo["trainerId"] = _texto(trainer_id)
+            return post_json(SPORTS_SERVICE_URL, "/api/routines", cuerpo)
+
+    if _activa("publicar_rutina"):
+
+        @server.tool(
+            name="publicar_rutina",
+            description=(
+                "Publica una rutina en borrador (exige quiz de entrenador aprobado). "
+                "Pasa el routine_id devuelto por crear_rutina."
+            ),
+        )
+        def publicar_rutina(routine_id: str) -> dict[str, Any]:
+            """POST /api/routines/{id}/publish en ink-ms-sports."""
+            clave = _texto(routine_id)
+            print(f"👉 [MCP Tool] Ejecutando publicar_rutina: {clave}")
+            if not clave:
+                return {"success": False, "via": "mcp", "error": "Indica un routine_id."}
+            return post_json(SPORTS_SERVICE_URL, f"/api/routines/{clave}/publish", {})
 
     if _activa("listar_discapacidades"):
 
@@ -664,15 +847,29 @@ def main() -> None:
         f"en http://{HOST}:{PORT} (transporte: {TRANSPORT}, rol: {AGENT_ROLE})..."
     )
 
-    if TRANSPORT == "sse":
-        server.run(transport="sse", host=HOST, port=PORT)
-    elif TRANSPORT == "streamable-http":
-        server.run(transport="streamable-http", host=HOST, port=PORT)
-    elif TRANSPORT == "stdio":
+    if TRANSPORT == "stdio":
         server.run(transport="stdio")
-    else:
-        print(f"❌ Transporte '{TRANSPORT}' no válido. Opciones: sse, streamable-http, stdio")
+        return
+
+    import uvicorn
+
+    try:
+        if TRANSPORT == "sse":
+            app = server.sse_app()
+        elif TRANSPORT == "streamable-http":
+            try:
+                app = server.streamable_http_app(host=HOST)
+            except TypeError:
+                app = server.streamable_http_app()
+        else:
+            print(f"❌ Transporte '{TRANSPORT}' no válido. Opciones: sse, streamable-http, stdio")
+            sys.exit(1)
+    except AttributeError as exc:
+        print(f"❌ Este SDK MCP no expone el transporte '{TRANSPORT}': {exc}")
         sys.exit(1)
+
+    app = AuthCaptureMiddleware(app)
+    uvicorn.run(app, host=HOST, port=PORT, log_level="info")
 
 
 if __name__ == "__main__":
