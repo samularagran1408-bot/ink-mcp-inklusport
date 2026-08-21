@@ -31,6 +31,19 @@ Las tools de dominio **no tocan bases de datos**: hacen GET HTTP a
 | `consultar_usuario` | users | `GET /api/internal/users/{id}` (o email → `id-by-email`) | — |
 | `consultar_inscripciones` | sports | `GET /api/registrations/user/{userId}` | — |
 | `consultar_roles_por_email` | users | `GET /api/internal/users/roles-by-email` | — |
+| `listar_usuarios` / `buscar_usuarios` | users | `GET /api/admin/users` / `search` | — |
+| `bloquear_usuario` | users | `POST /api/admin/users/{email}/block` | — |
+| `desactivar_usuario` | users | `POST /api/admin/users/{email}/deactivate` | — |
+| `activar_usuario` | users | `POST /api/admin/users/{email}/activate` | — |
+| `eliminar_usuario` | users | `DELETE /api/admin/users/{email}` | — |
+| `asignar_rol` / `reemplazar_roles` | users | `POST` / `PUT /api/admin/users/{email}/roles` | — |
+| `listar_roles` | users | `GET /api/admin/users/roles` | — |
+| `consultar_auditoria` | users | `GET /api/admin/users/audit` | — |
+| `contar_usuarios` | users | `GET /api/admin/users/count` | — |
+| `consultar_dashboard` | reports | `GET /api/dashboard` | — |
+| `exportar_pdf_dashboard` | reports | `GET /api/dashboard` + enlace `export/pdf` | — |
+| `editar_deporte` / `eliminar_deporte` | sports | `PUT` / `DELETE /api/sports/{id}` | — |
+| `registrar_adaptacion` | sports | `POST /api/sport-disabilities` | — |
 | `listar_rutinas_publicadas` | sports | `GET /api/routines` | — |
 | `listar_rutinas_entrenador` | sports | `GET /api/routines/trainer/{trainerId}` | — |
 | `listar_deportes` | sports | `GET /api/sports/active` | — |
@@ -46,7 +59,7 @@ Las tools de dominio **no tocan bases de datos**: hacen GET HTTP a
 | `usuario` | eventos, disponibles, calendario, inscribirse, deportes, perfil, inscripciones, adaptaciones |
 | `entrenador` | eventos, calendario, perfil, rutinas, adaptaciones, discapacidades (CRUD/activar) |
 | `organizador` | eventos (CRUD/cancelar), calendario, discapacidades, inscripciones, adaptaciones |
-| `admin` | todas las de gestión de eventos, discapacidades, usuarios, rutinas y adaptaciones |
+| `admin` | todas las de gestión: usuarios (bloquear/activar/eliminar/roles), PDF, eventos, discapacidades, deportes, rutinas y adaptaciones |
 | `all` | todas las anteriores |
 
 Instrucciones para Antigravity: `agents/usuario.md`, `entrenador.md`, `organizador.md`, `admin.md`.
@@ -78,6 +91,7 @@ PORT=8000
 AGENT_ROLE=all
 USERS_SERVICE_URL=http://localhost:3002
 SPORTS_SERVICE_URL=http://localhost:3003
+REPORTS_SERVICE_URL=http://localhost:3006
 ```
 
 `TRANSPORT`: `sse`, `streamable-http` o `stdio`.
@@ -147,9 +161,10 @@ Con un solo servidor (`AGENT_ROLE=all`): `agents/antigravity.mcp.json`.
 Desde la raíz del monorepo:
 
 ```powershell
-docker compose up -d users-service sports-service
+docker compose up -d users-service sports-service reports-service
 ```
 
-Puertos: Users `3002`, Sports `3003`. Las consultas de lectura son `permitAll`.
-Las tools de escritura (crear/editar/cancelar/inscribir) llaman los mismos
-endpoints del API de Sports y pueden exigir JWT según el perfil de seguridad.
+Puertos: Users `3002`, Sports `3003`, Reports `3006`. Las consultas de lectura
+son `permitAll`. Las tools de escritura (crear/editar/cancelar/inscribir,
+bloquear usuarios, roles, deportes) llaman los mismos endpoints y pueden
+exigir JWT de admin/entrenador/organizador según el perfil de seguridad.

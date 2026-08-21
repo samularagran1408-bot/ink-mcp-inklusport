@@ -1,0 +1,533 @@
+"""Tools de administración: usuarios, roles, reportes, deportes y adaptaciones."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Callable, Optional
+from urllib.parse import quote
+
+from ms_client import delete_json, get_json, post_json, put_json
+
+USERS_SERVICE_URL = ""
+SPORTS_SERVICE_URL = ""
+REPORTS_SERVICE_URL = ""
+
+
+def configure(users_url: str, sports_url: str, reports_url: str) -> None:
+    global USERS_SERVICE_URL, SPORTS_SERVICE_URL, REPORTS_SERVICE_URL
+    USERS_SERVICE_URL = users_url
+    SPORTS_SERVICE_URL = sports_url
+    REPORTS_SERVICE_URL = reports_url
+
+
+def _texto(valor: Optional[str]) -> str:
+    return (valor or "").strip()
+
+
+def _email_seg(email: str) -> str:
+    return quote(_texto(email), safe="")
+
+
+def _como_lista(datos: Any) -> list:
+    if isinstance(datos, list):
+        return datos
+    if isinstance(datos, dict):
+        for clave in ("content", "items", "users", "data"):
+            valor = datos.get(clave)
+            if isinstance(valor, list):
+                return valor
+    return []
+
+
+def resolver_email_admin(nombre_o_email: str) -> dict[str, Any]:
+    """Resuelve un usuario admin por email o nombre visible."""
+    clave = _texto(nombre_o_email)
+    if not clave:
+        return {
+            "success": False,
+            "via": "mcp",
+            "error": "Indica el nombre o el email del usuario.",
+        }
+    if "@" in clave:
+        return {"success": True, "email": clave}
+
+    busqueda = get_json(
+        USERS_SERVICE_URL,
+        "/api/admin/users/search",
+        params={"name": clave},
+    )
+    if not busqueda.get("success"):
+        return busqueda
+    lista = [u for u in _como_lista(busqueda.get("data")) if isinstance(u, dict)]
+    if not lista:
+        return {
+            "success": False,
+            "via": "mcp",
+            "error": f"No encontré usuarios llamados «{clave}».",
+        }
+    if len(lista) > 1:
+        candidatos = [
+            {
+                "nombre": u.get("fullName"),
+                "email": u.get("email"),
+                "roles": u.get("roles"),
+                "activo": u.get("isActive"),
+            }
+            for u in lista[:8]
+        ]
+        return {
+            "success": False,
+            "via": "mcp",
+            "error": (
+                "Hay varios usuarios con ese nombre. Elige uno más específico "
+                "o usa el email que aparece en candidatos."
+            ),
+            "candidatos": candidatos,
+        }
+    email = _texto(str(lista[0].get("email") or ""))
+    if not email:
+        return {
+            "success": False,
+            "via": "mcp",
+            "error": "El usuario encontrado no tiene email.",
+        }
+    return {"success": True, "email": email, "usuario": lista[0]}
+
+
+def _params_dashboard(start_date: str, end_date: str, module: str) -> dict[str, Any]:
+    params: dict[str, Any] = {}
+    if _texto(start_date):
+        params["startDate"] = _texto(start_date)
+    if _texto(end_date):
+        params["endDate"] = _texto(end_date)
+    if _texto(module):
+        params["module"] = _texto(module)
+    return params
+
+
+def register(server: Any, activa: Callable[[str], bool]) -> None:
+    """Registra tools de administración en el servidor MCP."""
+
+    if activa("bloquear_usuario"):
+
+        @server.tool(
+            name="bloquear_usuario",
+            description=(
+                "Bloquea a un usuario de la plataforma (admin). "
+                "Pasa el nombre visible o el email en nombre_o_email; "
+                "no pidas el ID. Motivo opcional. permanent=true deja el "
+                "bloqueo sin fecha de fin. Requiere confirmación."
+            ),
+        )
+        def bloquear_usuario(
+            nombre_o_email: str,
+            reason: str = "Bloqueo administrativo",
+            permanent: bool = True,
+        ) -> dict[str, Any]:
+            print(f"👉 [MCP Tool] Ejecutando bloquear_usuario: {nombre_o_email}")
+            resuelto = resolver_email_admin(nombre_o_email)
+            if not resuelto.get("success"):
+                return resuelto
+            email = str(resuelto["email"])
+            return post_json(
+                USERS_SERVICE_URL,
+                f"/api/admin/users/{_email_seg(email)}/block",
+                {
+                    "reason": _texto(reason) or "Bloqueo administrativo",
+                    "permanent": bool(permanent),
+                },
+            )
+
+    if activa("desactivar_usuario"):
+
+        @server.tool(
+            name="desactivar_usuario",
+            description=(
+                "Desactiva la cuenta de un usuario (admin) sin borrarla. "
+                "Pasa nombre o email. Requiere confirmación."
+            ),
+        )
+        def desactivar_usuario(
+            nombre_o_email: str,
+            reason: str = "Desactivación administrativa",
+        ) -> dict[str, Any]:
+            print(f"👉 [MCP Tool] Ejecutando desactivar_usuario: {nombre_o_email}")
+            resuelto = resolver_email_admin(nombre_o_email)
+            if not resuelto.get("success"):
+                return resuelto
+            email = str(resuelto["email"])
+            return post_json(
+                USERS_SERVICE_URL,
+                f"/api/admin/users/{_email_seg(email)}/deactivate",
+                {"reason": _texto(reason) or "Desactivación administrativa"},
+            )
+
+    if activa("activar_usuario"):
+
+        @server.tool(
+            name="activar_usuario",
+            description=(
+                "Activa o desbloquea a un usuario (admin). "
+                "Pasa nombre o email. Requiere confirmación."
+            ),
+        )
+        def activar_usuario(nombre_o_email: str) -> dict[str, Any]:
+            print(f"👉 [MCP Tool] Ejecutando activar_usuario: {nombre_o_email}")
+            resuelto = resolver_email_admin(nombre_o_email)
+            if not resuelto.get("success"):
+                return resuelto
+            email = str(resuelto["email"])
+            return post_json(
+                USERS_SERVICE_URL,
+                f"/api/admin/users/{_email_seg(email)}/activate",
+                {},
+            )
+
+    if activa("eliminar_usuario"):
+
+        @server.tool(
+            name="eliminar_usuario",
+            description=(
+                "Elimina lógicamente a un usuario (admin). Deja de aparecer "
+                "en el panel. Pasa nombre o email. Requiere confirmación."
+            ),
+        )
+        def eliminar_usuario(nombre_o_email: str) -> dict[str, Any]:
+            print(f"👉 [MCP Tool] Ejecutando eliminar_usuario: {nombre_o_email}")
+            resuelto = resolver_email_admin(nombre_o_email)
+            if not resuelto.get("success"):
+                return resuelto
+            email = str(resuelto["email"])
+            return delete_json(
+                USERS_SERVICE_URL,
+                f"/api/admin/users/{_email_seg(email)}",
+            )
+
+    if activa("asignar_rol"):
+
+        @server.tool(
+            name="asignar_rol",
+            description=(
+                "Asigna un rol extra a un usuario (admin). "
+                "role_name: ADMIN, USUARIO, ORGANIZADOR, ENTRENADOR. "
+                "Pasa nombre o email. Requiere confirmación."
+            ),
+        )
+        def asignar_rol(nombre_o_email: str, role_name: str) -> dict[str, Any]:
+            print(f"👉 [MCP Tool] Ejecutando asignar_rol: {nombre_o_email} -> {role_name}")
+            resuelto = resolver_email_admin(nombre_o_email)
+            if not resuelto.get("success"):
+                return resuelto
+            if not _texto(role_name):
+                return {"success": False, "via": "mcp", "error": "Indica un role_name."}
+            email = str(resuelto["email"])
+            return post_json(
+                USERS_SERVICE_URL,
+                f"/api/admin/users/{_email_seg(email)}/roles",
+                {"roleName": _texto(role_name).upper()},
+            )
+
+    if activa("reemplazar_roles"):
+
+        @server.tool(
+            name="reemplazar_roles",
+            description=(
+                "Sustituye todos los roles de un usuario (admin). "
+                "roles_csv es una lista separada por comas "
+                "(p. ej. USUARIO,ENTRENADOR). Pasa nombre o email. "
+                "Requiere confirmación."
+            ),
+        )
+        def reemplazar_roles(nombre_o_email: str, roles_csv: str) -> dict[str, Any]:
+            print(f"👉 [MCP Tool] Ejecutando reemplazar_roles: {nombre_o_email}")
+            resuelto = resolver_email_admin(nombre_o_email)
+            if not resuelto.get("success"):
+                return resuelto
+            roles = [
+                r.strip().upper()
+                for r in (_texto(roles_csv).replace(";", ",")).split(",")
+                if r.strip()
+            ]
+            if not roles:
+                return {
+                    "success": False,
+                    "via": "mcp",
+                    "error": "Indica al menos un rol en roles_csv.",
+                }
+            email = str(resuelto["email"])
+            return put_json(
+                USERS_SERVICE_URL,
+                f"/api/admin/users/{_email_seg(email)}/roles",
+                {"roleNames": roles},
+            )
+
+    if activa("listar_roles"):
+
+        @server.tool(
+            name="listar_roles",
+            description="Catálogo de roles de la plataforma (admin): id, nombre y descripción.",
+        )
+        def listar_roles() -> dict[str, Any]:
+            print("👉 [MCP Tool] Ejecutando listar_roles")
+            return get_json(USERS_SERVICE_URL, "/api/admin/users/roles")
+
+    if activa("consultar_auditoria"):
+
+        @server.tool(
+            name="consultar_auditoria",
+            description=(
+                "Bitácora de acciones admin (bloqueos, roles, bajas). "
+                "Filtra por nombre/email del usuario objetivo o del admin."
+            ),
+        )
+        def consultar_auditoria(
+            nombre_o_email: str = "",
+            admin_email: str = "",
+        ) -> dict[str, Any]:
+            print("👉 [MCP Tool] Ejecutando consultar_auditoria")
+            params: dict[str, Any] = {}
+            if _texto(nombre_o_email):
+                resuelto = resolver_email_admin(nombre_o_email)
+                if resuelto.get("success"):
+                    params["targetEmail"] = resuelto["email"]
+                elif "@" not in _texto(nombre_o_email):
+                    return resuelto
+                else:
+                    params["targetEmail"] = _texto(nombre_o_email)
+            if _texto(admin_email):
+                params["adminEmail"] = _texto(admin_email)
+            return get_json(
+                USERS_SERVICE_URL,
+                "/api/admin/users/audit",
+                params=params or None,
+            )
+
+    if activa("contar_usuarios"):
+
+        @server.tool(
+            name="contar_usuarios",
+            description="Totales de usuarios visibles y activos (admin).",
+        )
+        def contar_usuarios() -> dict[str, Any]:
+            print("👉 [MCP Tool] Ejecutando contar_usuarios")
+            total = get_json(USERS_SERVICE_URL, "/api/admin/users/count")
+            activos = get_json(USERS_SERVICE_URL, "/api/admin/users/active/count")
+            if not total.get("success"):
+                return total
+            return {
+                "success": True,
+                "via": "mcp",
+                "data": {
+                    "total": total.get("data"),
+                    "activos": activos.get("data") if activos.get("success") else None,
+                },
+            }
+
+    if activa("consultar_dashboard"):
+
+        @server.tool(
+            name="consultar_dashboard",
+            description=(
+                "Métricas del dashboard admin/organizador: usuarios, eventos, "
+                "deportes y tendencias. Fechas opcionales YYYY-MM-DD."
+            ),
+        )
+        def consultar_dashboard(
+            start_date: str = "",
+            end_date: str = "",
+            module: str = "",
+        ) -> dict[str, Any]:
+            print("👉 [MCP Tool] Ejecutando consultar_dashboard")
+            params = _params_dashboard(start_date, end_date, module)
+            return get_json(
+                REPORTS_SERVICE_URL,
+                "/api/dashboard",
+                params=params or None,
+            )
+
+    if activa("exportar_pdf_dashboard"):
+
+        @server.tool(
+            name="exportar_pdf_dashboard",
+            description=(
+                "Prepara la exportación PDF del dashboard (admin/organizador). "
+                "Devuelve el resumen y un enlace de descarga para el chat. "
+                "Fechas opcionales YYYY-MM-DD."
+            ),
+        )
+        def exportar_pdf_dashboard(
+            start_date: str = "",
+            end_date: str = "",
+            module: str = "",
+        ) -> dict[str, Any]:
+            print("👉 [MCP Tool] Ejecutando exportar_pdf_dashboard")
+            params = _params_dashboard(start_date, end_date, module)
+            resumen = get_json(
+                REPORTS_SERVICE_URL,
+                "/api/dashboard",
+                params=params or None,
+            )
+            if not resumen.get("success"):
+                return resumen
+            return {
+                "success": True,
+                "via": "mcp",
+                "data": {
+                    "resumen": resumen.get("data"),
+                    "descarga": {
+                        "path": "/api/dashboard/export/pdf",
+                        "filename": (
+                            f"inklusport-dashboard-{date.today().isoformat()}.pdf"
+                        ),
+                        "method": "GET",
+                        "params": params,
+                    },
+                },
+            }
+
+    if activa("editar_deporte"):
+
+        @server.tool(
+            name="editar_deporte",
+            description=(
+                "Edita un deporte del catálogo (entrenador/admin). "
+                "Requiere sport_id. Pasa solo los campos a cambiar. "
+                "Requiere confirmación."
+            ),
+        )
+        def editar_deporte(
+            sport_id: int,
+            name: Optional[str] = None,
+            description: Optional[str] = None,
+            difficulty: Optional[str] = None,
+            required_materials: Optional[str] = None,
+            is_active: Optional[bool] = None,
+        ) -> dict[str, Any]:
+            print(f"👉 [MCP Tool] Ejecutando editar_deporte: {sport_id}")
+            if not sport_id:
+                return {"success": False, "via": "mcp", "error": "Indica un sport_id."}
+            actual = get_json(SPORTS_SERVICE_URL, f"/api/sports/{sport_id}")
+            if not actual.get("success"):
+                return actual
+            base = actual.get("data") if isinstance(actual.get("data"), dict) else {}
+            cuerpo = {
+                "name": _texto(name) if name is not None else base.get("name"),
+                "description": description if description is not None else base.get("description") or "",
+                "difficulty": difficulty if difficulty is not None else base.get("difficulty") or "",
+                "requiredMaterials": (
+                    required_materials
+                    if required_materials is not None
+                    else base.get("requiredMaterials") or ""
+                ),
+                "isActive": is_active if is_active is not None else base.get("isActive", True),
+            }
+            return put_json(SPORTS_SERVICE_URL, f"/api/sports/{sport_id}", cuerpo)
+
+    if activa("eliminar_deporte"):
+
+        @server.tool(
+            name="eliminar_deporte",
+            description=(
+                "Elimina un deporte del catálogo (entrenador/admin). "
+                "Requiere sport_id. Requiere confirmación."
+            ),
+        )
+        def eliminar_deporte(sport_id: int) -> dict[str, Any]:
+            print(f"👉 [MCP Tool] Ejecutando eliminar_deporte: {sport_id}")
+            if not sport_id:
+                return {"success": False, "via": "mcp", "error": "Indica un sport_id."}
+            return delete_json(SPORTS_SERVICE_URL, f"/api/sports/{sport_id}")
+
+    if activa("registrar_adaptacion"):
+
+        @server.tool(
+            name="registrar_adaptacion",
+            description=(
+                "Crea una adaptación deporte-discapacidad. "
+                "Requiere sport_id, disability_id y el texto de adaptaciones. "
+                "Requiere confirmación."
+            ),
+        )
+        def registrar_adaptacion(
+            sport_id: int,
+            disability_id: int,
+            adaptations: str,
+        ) -> dict[str, Any]:
+            print(
+                f"👉 [MCP Tool] Ejecutando registrar_adaptacion: "
+                f"{sport_id}/{disability_id}"
+            )
+            if not sport_id or not disability_id or not _texto(adaptations):
+                return {
+                    "success": False,
+                    "via": "mcp",
+                    "error": "Indica sport_id, disability_id y adaptations.",
+                }
+            return post_json(
+                SPORTS_SERVICE_URL,
+                "/api/sport-disabilities",
+                {
+                    "sportId": sport_id,
+                    "disabilityId": disability_id,
+                    "adaptations": _texto(adaptations),
+                },
+            )
+
+    if activa("editar_adaptacion"):
+
+        @server.tool(
+            name="editar_adaptacion",
+            description=(
+                "Actualiza el texto de una adaptación deporte-discapacidad. "
+                "Requiere confirmación."
+            ),
+        )
+        def editar_adaptacion(
+            sport_id: int,
+            disability_id: int,
+            adaptations: str,
+        ) -> dict[str, Any]:
+            print(
+                f"👉 [MCP Tool] Ejecutando editar_adaptacion: "
+                f"{sport_id}/{disability_id}"
+            )
+            if not sport_id or not disability_id or not _texto(adaptations):
+                return {
+                    "success": False,
+                    "via": "mcp",
+                    "error": "Indica sport_id, disability_id y adaptations.",
+                }
+            return put_json(
+                SPORTS_SERVICE_URL,
+                f"/api/sport-disabilities/sport/{sport_id}/disability/{disability_id}",
+                {
+                    "sportId": sport_id,
+                    "disabilityId": disability_id,
+                    "adaptations": _texto(adaptations),
+                },
+            )
+
+    if activa("eliminar_adaptacion"):
+
+        @server.tool(
+            name="eliminar_adaptacion",
+            description=(
+                "Elimina una adaptación deporte-discapacidad. "
+                "Requiere confirmación."
+            ),
+        )
+        def eliminar_adaptacion(sport_id: int, disability_id: int) -> dict[str, Any]:
+            print(
+                f"👉 [MCP Tool] Ejecutando eliminar_adaptacion: "
+                f"{sport_id}/{disability_id}"
+            )
+            if not sport_id or not disability_id:
+                return {
+                    "success": False,
+                    "via": "mcp",
+                    "error": "Indica sport_id y disability_id.",
+                }
+            return delete_json(
+                SPORTS_SERVICE_URL,
+                f"/api/sport-disabilities/sport/{sport_id}/disability/{disability_id}",
+            )

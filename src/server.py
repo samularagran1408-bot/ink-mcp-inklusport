@@ -19,6 +19,7 @@ from mcp.server import MCPServer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+import admin_tools
 from auth_ctx import AuthCaptureMiddleware, get_authorization
 from ms_client import get_json, patch_json, post_json, put_json
 
@@ -34,8 +35,34 @@ TRANSPORT = os.getenv("TRANSPORT", "sse").lower().strip()
 AGENT_ROLE = os.getenv("AGENT_ROLE", "all").lower().strip()
 USERS_SERVICE_URL = os.getenv("USERS_SERVICE_URL", "http://localhost:3002")
 SPORTS_SERVICE_URL = os.getenv("SPORTS_SERVICE_URL", "http://localhost:3003")
+REPORTS_SERVICE_URL = os.getenv("REPORTS_SERVICE_URL", "http://localhost:3006")
 
 ROLES_VALIDOS = {"usuario", "entrenador", "organizador", "admin", "all"}
+
+TOOLS_GESTION_USUARIOS = [
+    "bloquear_usuario",
+    "desactivar_usuario",
+    "activar_usuario",
+    "eliminar_usuario",
+    "asignar_rol",
+    "reemplazar_roles",
+    "listar_roles",
+    "consultar_auditoria",
+    "contar_usuarios",
+]
+TOOLS_REPORTES = [
+    "consultar_dashboard",
+    "exportar_pdf_dashboard",
+]
+TOOLS_DEPORTES_ESCRITURA = [
+    "editar_deporte",
+    "eliminar_deporte",
+]
+TOOLS_ADAPTACIONES_ESCRITURA = [
+    "registrar_adaptacion",
+    "editar_adaptacion",
+    "eliminar_adaptacion",
+]
 
 # Catálogo: qué tools ve cada rol (all = unión).
 TOOLS_POR_ROL: dict[str, list[str]] = {
@@ -69,6 +96,8 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "editar_discapacidad",
         "desactivar_discapacidad",
         "reactivar_discapacidad",
+        *TOOLS_DEPORTES_ESCRITURA,
+        *TOOLS_ADAPTACIONES_ESCRITURA,
     ],
     "organizador": [
         "listar_eventos",
@@ -84,6 +113,8 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "consultar_inscripciones",
         "inscribirse_evento",
         "listar_adaptaciones_deporte",
+        *TOOLS_ADAPTACIONES_ESCRITURA,
+        *TOOLS_REPORTES,
     ],
     "admin": [
         "listar_eventos",
@@ -112,6 +143,10 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "crear_rutina",
         "publicar_rutina",
         "consultar_inscripciones",
+        *TOOLS_GESTION_USUARIOS,
+        *TOOLS_REPORTES,
+        *TOOLS_DEPORTES_ESCRITURA,
+        *TOOLS_ADAPTACIONES_ESCRITURA,
     ],
     "all": [
         "listar_eventos",
@@ -140,6 +175,10 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "editar_discapacidad",
         "desactivar_discapacidad",
         "reactivar_discapacidad",
+        *TOOLS_GESTION_USUARIOS,
+        *TOOLS_REPORTES,
+        *TOOLS_DEPORTES_ESCRITURA,
+        *TOOLS_ADAPTACIONES_ESCRITURA,
     ],
 }
 
@@ -165,11 +204,16 @@ def create_server() -> MCPServer:
         ),
         instructions=(
             "Usa las herramientas para consultar o gestionar datos reales de "
-            "Inklusport (discapacidades, adaptaciones, eventos y calendario). "
-            "No inventes usuarios, eventos, fechas ni cupos. Si una tool "
-            "devuelve success=false, explica el error al usuario."
+            "Inklusport (usuarios, roles, reportes PDF, discapacidades, "
+            "adaptaciones, deportes, eventos y calendario). Un admin SÍ puede "
+            "bloquear, activar, eliminar usuarios, asignar roles y exportar PDF: "
+            "usa esas tools, no redirijas al panel. No inventes usuarios, "
+            "eventos, fechas ni cupos. Si una tool devuelve success=false, "
+            "explica el error al usuario."
         ),
     )
+    admin_tools.configure(USERS_SERVICE_URL, SPORTS_SERVICE_URL, REPORTS_SERVICE_URL)
+    admin_tools.register(server, _activa)
 
     # Tools Inklusport → HTTP a microservicios
     if _activa("listar_eventos"):
@@ -803,6 +847,7 @@ def create_server() -> MCPServer:
                 "agent_role": rol,
                 "users_service": USERS_SERVICE_URL,
                 "sports_service": SPORTS_SERVICE_URL,
+                "reports_service": REPORTS_SERVICE_URL,
                 "tools": tools_activas,
             },
             indent=2,
@@ -827,6 +872,7 @@ def create_server() -> MCPServer:
                 "microservicios": {
                     "users": USERS_SERVICE_URL,
                     "sports": SPORTS_SERVICE_URL,
+                    "reports": REPORTS_SERVICE_URL,
                 },
                 "available_tools": tools_activas,
             }
