@@ -49,6 +49,7 @@ TOOLS_GESTION_USUARIOS = [
     "listar_roles",
     "consultar_auditoria",
     "contar_usuarios",
+    "exportar_pdf_auditoria",
 ]
 TOOLS_REPORTES = [
     "consultar_dashboard",
@@ -206,10 +207,11 @@ def create_server() -> MCPServer:
             "Usa las herramientas para consultar o gestionar datos reales de "
             "Inklusport (usuarios, roles, reportes PDF, discapacidades, "
             "adaptaciones, deportes, eventos y calendario). Un admin SÍ puede "
-            "bloquear, activar, eliminar usuarios, asignar roles y exportar PDF: "
-            "usa esas tools, no redirijas al panel. No inventes usuarios, "
-            "eventos, fechas ni cupos. Si una tool devuelve success=false, "
-            "explica el error al usuario."
+            "bloquear, activar, eliminar usuarios, asignar roles y exportar PDF "
+            "(dashboard o logs de auditoría): usa esas tools, no redirijas al "
+            "panel ni a soporte. Si piden usuarios inactivos, listar_usuarios "
+            "con solo_inactivos=true. No inventes usuarios, eventos, fechas ni "
+            "cupos. Si una tool devuelve success=false, explica el error."
         ),
     )
     admin_tools.configure(USERS_SERVICE_URL, SPORTS_SERVICE_URL, REPORTS_SERVICE_URL)
@@ -523,15 +525,26 @@ def create_server() -> MCPServer:
             name="listar_usuarios",
             description=(
                 "Lista usuarios de la plataforma (admin). Devuelve nombre, "
-                "roles y discapacidad. Úsala para un panorama o estadísticas "
-                "agregadas. No recites emails ni IDs al usuario final."
+                "roles, discapacidad y si está activo. "
+                "Si piden INACTIVOS o desactivados, pasa solo_inactivos=true. "
+                "Si piden ACTIVOS, pasa solo_activos=true. "
+                "Sin flags = todos. Nunca mezcles activos cuando pidan inactivos. "
+                "No recites emails ni IDs al usuario final."
             ),
         )
-        def listar_usuarios(solo_activos: bool = False) -> dict[str, Any]:
-            """GET /api/admin/users o /api/admin/users/active."""
-            print("👉 [MCP Tool] Ejecutando listar_usuarios")
-            ruta = "/api/admin/users/active" if solo_activos else "/api/admin/users"
-            return get_json(USERS_SERVICE_URL, ruta)
+        def listar_usuarios(
+            solo_activos: bool = False,
+            solo_inactivos: bool = False,
+        ) -> dict[str, Any]:
+            """GET /api/admin/users, /active o /inactive."""
+            print(
+                "👉 [MCP Tool] Ejecutando listar_usuarios "
+                f"activos={solo_activos} inactivos={solo_inactivos}"
+            )
+            return admin_tools.listar_usuarios_filtrados(
+                solo_activos=solo_activos,
+                solo_inactivos=solo_inactivos,
+            )
 
     if _activa("buscar_usuarios"):
 

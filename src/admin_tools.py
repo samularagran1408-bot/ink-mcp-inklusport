@@ -39,6 +39,56 @@ def _como_lista(datos: Any) -> list:
     return []
 
 
+def _es_verdadero(valor: Any) -> bool:
+    if isinstance(valor, bool):
+        return valor
+    if isinstance(valor, (int, float)):
+        return valor != 0
+    if isinstance(valor, str):
+        return valor.strip().lower() in {"1", "true", "yes", "si", "sí", "on"}
+    return False
+
+
+def _usuario_activo(usuario: dict) -> bool:
+    valor = usuario.get("isActive")
+    if valor is False or valor in (0, "0", "false", "False", "FALSE"):
+        return False
+    return True
+
+
+def listar_usuarios_filtrados(
+    solo_activos: bool = False,
+    solo_inactivos: bool = False,
+) -> dict[str, Any]:
+    """GET /api/admin/users, /active o /inactive, con filtro de seguridad."""
+    if _es_verdadero(solo_inactivos):
+        ruta = "/api/admin/users/inactive"
+        filtro = "inactivos"
+    elif _es_verdadero(solo_activos):
+        ruta = "/api/admin/users/active"
+        filtro = "activos"
+    else:
+        ruta = "/api/admin/users"
+        filtro = "todos"
+    resultado = get_json(USERS_SERVICE_URL, ruta)
+    if not resultado.get("success"):
+        return resultado
+    lista = [u for u in _como_lista(resultado.get("data")) if isinstance(u, dict)]
+    if filtro == "inactivos":
+        lista = [u for u in lista if not _usuario_activo(u)]
+        if not lista:
+            lista = [u for u in _como_lista(resultado.get("data")) if isinstance(u, dict)]
+    elif filtro == "activos":
+        lista = [u for u in lista if _usuario_activo(u)]
+    return {
+        "success": True,
+        "via": "mcp",
+        "filtro": filtro,
+        "total": len(lista),
+        "data": lista,
+    }
+
+
 def resolver_email_admin(nombre_o_email: str) -> dict[str, Any]:
     """Resuelve un usuario admin por email o nombre visible."""
     clave = _texto(nombre_o_email)
@@ -351,7 +401,9 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             name="exportar_pdf_dashboard",
             description=(
                 "Prepara la exportación PDF del dashboard (admin/organizador). "
-                "Devuelve el resumen y un enlace de descarga para el chat. "
+                "Úsala SIEMPRE que pidan exportar, descargar o generar un PDF "
+                "de métricas o del dashboard. Si piden logs de auditoría, usa "
+                "exportar_pdf_auditoria. Devuelve un enlace de descarga. "
                 "Fechas opcionales YYYY-MM-DD."
             ),
         )
@@ -380,7 +432,57 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
                             f"inklusport-dashboard-{date.today().isoformat()}.pdf"
                         ),
                         "method": "GET",
+                        "kind": "dashboard",
                         "params": params,
+                    },
+                },
+            }
+
+    if activa("exportar_pdf_auditoria"):
+
+        @server.tool(
+            name="exportar_pdf_auditoria",
+            description=(
+                "Prepara el PDF de logs de auditoría (admin). Úsala cuando "
+                "pidan exportar audit logs, bitácora o auditoría a PDF. "
+                "Devuelve un enlace de descarga para el chat. "
+                "Filtros opcionales por usuario objetivo o admin."
+            ),
+        )
+        def exportar_pdf_auditoria(
+            nombre_o_email: str = "",
+            admin_email: str = "",
+        ) -> dict[str, Any]:
+            print("👉 [MCP Tool] Ejecutando exportar_pdf_auditoria")
+            params: dict[str, Any] = {}
+            if _texto(nombre_o_email):
+                resuelto = resolver_email_admin(nombre_o_email)
+                if resuelto.get("success"):
+                    params["targetEmail"] = resuelto["email"]
+                elif "@" in _texto(nombre_o_email):
+                    params["targetEmail"] = _texto(nombre_o_email)
+            if _texto(admin_email):
+                params["adminEmail"] = _texto(admin_email)
+            logs = get_json(
+                USERS_SERVICE_URL,
+                "/api/admin/users/audit",
+                params=params or None,
+            )
+            if not logs.get("success"):
+                return logs
+            lista = [x for x in _como_lista(logs.get("data")) if isinstance(x, dict)]
+            return {
+                "success": True,
+                "via": "mcp",
+                "data": {
+                    "total_logs": len(lista),
+                    "descarga": {
+                        "path": "/api/dashboard/export/analysis/pdf",
+                        "filename": (
+                            f"inklusport-audit-{date.today().isoformat()}.pdf"
+                        ),
+                        "method": "POST",
+                        "kind": "auditoria",
                     },
                 },
             }
