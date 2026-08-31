@@ -52,28 +52,28 @@ def _texto(resultado) -> str:
 async def run_client_tests(base_url: str = DEFAULT_URL) -> bool:
     """Handshake, listado de tools y llamadas de prueba."""
     mcp_endpoint = f"{base_url.rstrip('/')}/mcp"
-    print(f"\n🚀 Conectando al servidor MCP en {mcp_endpoint}...")
+    print(f"\n Conectando al servidor MCP en {mcp_endpoint}...")
 
     try:
         async with streamable_http_client(mcp_endpoint) as streams:
             read_stream, write_stream = streams[0], streams[1]
             async with ClientSession(read_stream, write_stream) as session:
-                print("🤝 Realizando handshake de inicialización...")
+                print(" Realizando handshake de inicialización...")
                 init_result = await session.initialize()
                 print(
-                    "✅ Inicializado: "
+                    " Inicializado: "
                     f"Servidor={init_result.server_info.name} "
                     f"(v{init_result.server_info.version})"
                 )
 
-                print("\n📋 Listando herramientas disponibles...")
+                print("\n Listando herramientas disponibles...")
                 tools_response = await session.list_tools()
                 nombres = [t.name for t in tools_response.tools]
-                print(f"📦 Total de herramientas: {len(tools_response.tools)}")
+                print(f" Total de herramientas: {len(tools_response.tools)}")
                 for tool in tools_response.tools:
                     print(f"  - 🔧 {tool.name}: {tool.description}")
 
-                print("\n🏟️  Probando tools Inklusport (HTTP a Users/Sports)...")
+                print("\n  Probando tools Inklusport (HTTP a Users/Sports)...")
                 numero = 0
                 for nombre, args in PRUEBAS:
                     if nombre not in nombres:
@@ -83,7 +83,7 @@ async def run_client_tests(base_url: str = DEFAULT_URL) -> bool:
                     resultado = await session.call_tool(nombre, args)
                     print(f"   Resultado: {_texto(resultado)[:800]}")
 
-                print("\n🎉 Pruebas del cliente MCP finalizadas.")
+                print("\n Pruebas del cliente MCP finalizadas.")
                 print(
                     "   Si muestran 'no alcanzable', levanta users-service (3002) "
                     "y sports-service (3003)."
@@ -91,7 +91,7 @@ async def run_client_tests(base_url: str = DEFAULT_URL) -> bool:
                 return True
 
     except Exception as exc:
-        print(f"\n❌ Error durante las pruebas: {exc}", file=sys.stderr)
+        print(f"\n Error durante las pruebas: {exc}", file=sys.stderr)
         import traceback
 
         traceback.print_exc()

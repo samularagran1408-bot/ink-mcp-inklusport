@@ -38,7 +38,7 @@ def request_json(
     url = f"{base_url.rstrip('/')}{path}"
     verbo = method.upper()
     headers = _headers()
-    print(f"👉 [HTTP] {verbo} {url} params={params or {}} body={json_body or {}} auth={bool(headers)}")
+    print(f" [HTTP] {verbo} {url} params={params or {}} body={json_body or {}} auth={bool(headers)}")
     try:
         with httpx.Client(timeout=TIMEOUT_SEGUNDOS) as client:
             respuesta = client.request(

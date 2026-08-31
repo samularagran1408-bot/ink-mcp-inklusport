@@ -230,7 +230,7 @@ def create_server() -> MCPServer:
         )
         def listar_eventos() -> dict[str, Any]:
             """GET /api/events en ink-ms-sports."""
-            print("👉 [MCP Tool] Ejecutando listar_eventos")
+            print(" [MCP Tool] Ejecutando listar_eventos")
             return get_json(SPORTS_SERVICE_URL, "/api/events")
 
     if _activa("listar_eventos_disponibles"):
@@ -244,7 +244,7 @@ def create_server() -> MCPServer:
         )
         def listar_eventos_disponibles() -> dict[str, Any]:
             """GET /api/events/available en ink-ms-sports."""
-            print("👉 [MCP Tool] Ejecutando listar_eventos_disponibles")
+            print(" [MCP Tool] Ejecutando listar_eventos_disponibles")
             return get_json(SPORTS_SERVICE_URL, "/api/events/available")
 
     if _activa("consultar_evento"):
@@ -259,7 +259,7 @@ def create_server() -> MCPServer:
         def consultar_evento(event_id: str) -> dict[str, Any]:
             """GET /api/events/{id} en ink-ms-sports."""
             clave = _texto(event_id)
-            print(f"👉 [MCP Tool] Ejecutando consultar_evento: {clave}")
+            print(f" [MCP Tool] Ejecutando consultar_evento: {clave}")
             if not clave:
                 return {"success": False, "via": "mcp", "error": "Indica un event_id."}
             return get_json(SPORTS_SERVICE_URL, f"/api/events/{clave}")
@@ -285,7 +285,7 @@ def create_server() -> MCPServer:
             created_by: str = "",
         ) -> dict[str, Any]:
             """POST /api/events en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando crear_evento: {name}")
+            print(f" [MCP Tool] Ejecutando crear_evento: {name}")
             cuerpo: dict[str, Any] = {
                 "sportId": sport_id,
                 "name": _texto(name),
@@ -320,7 +320,7 @@ def create_server() -> MCPServer:
         ) -> dict[str, Any]:
             """PUT /api/events/{id} en ink-ms-sports."""
             clave = _texto(event_id)
-            print(f"👉 [MCP Tool] Ejecutando editar_evento: {clave}")
+            print(f" [MCP Tool] Ejecutando editar_evento: {clave}")
             if not clave:
                 return {"success": False, "via": "mcp", "error": "Indica un event_id."}
             cuerpo: dict[str, Any] = {}
@@ -352,7 +352,7 @@ def create_server() -> MCPServer:
         def cancelar_evento(event_id: str) -> dict[str, Any]:
             """POST /api/events/{id}/cancel en ink-ms-sports."""
             clave = _texto(event_id)
-            print(f"👉 [MCP Tool] Ejecutando cancelar_evento: {clave}")
+            print(f" [MCP Tool] Ejecutando cancelar_evento: {clave}")
             if not clave:
                 return {"success": False, "via": "mcp", "error": "Indica un event_id."}
             return post_json(SPORTS_SERVICE_URL, f"/api/events/{clave}/cancel", {})
@@ -372,7 +372,7 @@ def create_server() -> MCPServer:
             to_date: str = "",
         ) -> dict[str, Any]:
             """GET /api/events/calendar en ink-ms-sports."""
-            print("👉 [MCP Tool] Ejecutando consultar_calendario_eventos")
+            print(" [MCP Tool] Ejecutando consultar_calendario_eventos")
             params: dict[str, Any] = {}
             if _texto(from_date):
                 params["from"] = _texto(from_date)
@@ -391,7 +391,7 @@ def create_server() -> MCPServer:
         )
         def inscribirse_evento(user_id: str, event_id: str) -> dict[str, Any]:
             """POST /api/registrations en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando inscribirse_evento: {user_id} -> {event_id}")
+            print(f" [MCP Tool] Ejecutando inscribirse_evento: {user_id} -> {event_id}")
             if not _texto(user_id) or not _texto(event_id):
                 return {
                     "success": False,
@@ -415,7 +415,7 @@ def create_server() -> MCPServer:
         )
         def listar_deportes() -> dict[str, Any]:
             """GET /api/sports/active en ink-ms-sports."""
-            print("👉 [MCP Tool] Ejecutando listar_deportes")
+            print(" [MCP Tool] Ejecutando listar_deportes")
             return get_json(SPORTS_SERVICE_URL, "/api/sports/active")
 
     if _activa("consultar_usuario"):
@@ -432,7 +432,7 @@ def create_server() -> MCPServer:
         def consultar_usuario(user_id_o_email: str = "me") -> dict[str, Any]:
             """GET /api/internal/users/{id} (si es email, resuelve el id antes)."""
             clave = _texto(user_id_o_email) or "me"
-            print(f"👉 [MCP Tool] Ejecutando consultar_usuario: {clave}")
+            print(f" [MCP Tool] Ejecutando consultar_usuario: {clave}")
             if clave.lower() in ("me", "yo") and get_authorization():
                 return get_json(USERS_SERVICE_URL, "/api/users/perfil")
             if "@" in clave:
@@ -487,7 +487,7 @@ def create_server() -> MCPServer:
                         "via": "mcp",
                         "error": "No pude resolver el perfil de la sesión.",
                     }
-            print(f"👉 [MCP Tool] Ejecutando consultar_inscripciones: {clave}")
+            print(f" [MCP Tool] Ejecutando consultar_inscripciones: {clave}")
             if not clave:
                 return {
                     "success": False,
@@ -510,7 +510,7 @@ def create_server() -> MCPServer:
         )
         def consultar_roles_por_email(email: str) -> dict[str, Any]:
             """GET /api/internal/users/roles-by-email en ink-ms-users."""
-            print(f"👉 [MCP Tool] Ejecutando consultar_roles_por_email: {email}")
+            print(f" [MCP Tool] Ejecutando consultar_roles_por_email: {email}")
             if not _texto(email):
                 return {"success": False, "via": "mcp", "error": "Indica un email."}
             return get_json(
@@ -538,7 +538,7 @@ def create_server() -> MCPServer:
         ) -> dict[str, Any]:
             """GET /api/admin/users, /active o /inactive."""
             print(
-                "👉 [MCP Tool] Ejecutando listar_usuarios "
+                " [MCP Tool] Ejecutando listar_usuarios "
                 f"activos={solo_activos} inactivos={solo_inactivos}"
             )
             return admin_tools.listar_usuarios_filtrados(
@@ -558,7 +558,7 @@ def create_server() -> MCPServer:
         )
         def buscar_usuarios(nombre: str = "", discapacidad: str = "") -> dict[str, Any]:
             """GET /api/admin/users/search."""
-            print(f"👉 [MCP Tool] Ejecutando buscar_usuarios: {nombre}")
+            print(f" [MCP Tool] Ejecutando buscar_usuarios: {nombre}")
             params: dict[str, Any] = {}
             if _texto(nombre):
                 params["name"] = _texto(nombre)
@@ -583,7 +583,7 @@ def create_server() -> MCPServer:
         )
         def listar_rutinas_publicadas() -> dict[str, Any]:
             """GET /api/routines en ink-ms-sports."""
-            print("👉 [MCP Tool] Ejecutando listar_rutinas_publicadas")
+            print(" [MCP Tool] Ejecutando listar_rutinas_publicadas")
             return get_json(SPORTS_SERVICE_URL, "/api/routines")
 
     if _activa("listar_adaptaciones_deporte"):
@@ -598,7 +598,7 @@ def create_server() -> MCPServer:
         )
         def listar_adaptaciones_deporte(sport_id: int) -> dict[str, Any]:
             """GET /api/sport-disabilities/sport/{sportId} en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando listar_adaptaciones_deporte: {sport_id}")
+            print(f" [MCP Tool] Ejecutando listar_adaptaciones_deporte: {sport_id}")
             return get_json(
                 SPORTS_SERVICE_URL,
                 f"/api/sport-disabilities/sport/{sport_id}",
@@ -621,7 +621,7 @@ def create_server() -> MCPServer:
                 datos = propio.get("data") if isinstance(propio.get("data"), dict) else propio
                 if isinstance(datos, dict) and datos.get("id"):
                     clave = str(datos["id"])
-            print(f"👉 [MCP Tool] Ejecutando listar_rutinas_entrenador: {clave}")
+            print(f" [MCP Tool] Ejecutando listar_rutinas_entrenador: {clave}")
             if not clave:
                 return {
                     "success": False,
@@ -651,7 +651,7 @@ def create_server() -> MCPServer:
             is_active: bool = True,
         ) -> dict[str, Any]:
             """POST /api/sports en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando crear_deporte: {name}")
+            print(f" [MCP Tool] Ejecutando crear_deporte: {name}")
             return post_json(
                 SPORTS_SERVICE_URL,
                 "/api/sports",
@@ -688,7 +688,7 @@ def create_server() -> MCPServer:
             trainer_id: str = "",
         ) -> dict[str, Any]:
             """POST /api/routines en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando crear_rutina: {name}")
+            print(f" [MCP Tool] Ejecutando crear_rutina: {name}")
             cuerpo: dict[str, Any] = {
                 "name": _texto(name),
                 "description": description,
@@ -717,7 +717,7 @@ def create_server() -> MCPServer:
         def publicar_rutina(routine_id: str) -> dict[str, Any]:
             """POST /api/routines/{id}/publish en ink-ms-sports."""
             clave = _texto(routine_id)
-            print(f"👉 [MCP Tool] Ejecutando publicar_rutina: {clave}")
+            print(f" [MCP Tool] Ejecutando publicar_rutina: {clave}")
             if not clave:
                 return {"success": False, "via": "mcp", "error": "Indica un routine_id."}
             return post_json(SPORTS_SERVICE_URL, f"/api/routines/{clave}/publish", {})
@@ -733,7 +733,7 @@ def create_server() -> MCPServer:
         )
         def listar_discapacidades(solo_activas: bool = False) -> dict[str, Any]:
             """GET /api/disabilities o /api/disabilities/active en ink-ms-sports."""
-            print("👉 [MCP Tool] Ejecutando listar_discapacidades")
+            print(" [MCP Tool] Ejecutando listar_discapacidades")
             ruta = "/api/disabilities/active" if solo_activas else "/api/disabilities"
             return get_json(SPORTS_SERVICE_URL, ruta)
 
@@ -748,7 +748,7 @@ def create_server() -> MCPServer:
         )
         def consultar_discapacidad(disability_id: int) -> dict[str, Any]:
             """GET /api/disabilities/{id} en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando consultar_discapacidad: {disability_id}")
+            print(f" [MCP Tool] Ejecutando consultar_discapacidad: {disability_id}")
             return get_json(SPORTS_SERVICE_URL, f"/api/disabilities/{disability_id}")
 
     if _activa("registrar_discapacidad"):
@@ -767,7 +767,7 @@ def create_server() -> MCPServer:
             is_active: bool = True,
         ) -> dict[str, Any]:
             """POST /api/disabilities en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando registrar_discapacidad: {name}")
+            print(f" [MCP Tool] Ejecutando registrar_discapacidad: {name}")
             return post_json(
                 SPORTS_SERVICE_URL,
                 "/api/disabilities",
@@ -796,7 +796,7 @@ def create_server() -> MCPServer:
             is_active: Optional[bool] = None,
         ) -> dict[str, Any]:
             """PUT /api/disabilities/{id} en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando editar_discapacidad: {disability_id}")
+            print(f" [MCP Tool] Ejecutando editar_discapacidad: {disability_id}")
             cuerpo: dict[str, Any] = {
                 "name": _texto(name),
                 "description": description,
@@ -821,7 +821,7 @@ def create_server() -> MCPServer:
         )
         def desactivar_discapacidad(disability_id: int) -> dict[str, Any]:
             """PATCH /api/disabilities/{id}/deactivate en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando desactivar_discapacidad: {disability_id}")
+            print(f" [MCP Tool] Ejecutando desactivar_discapacidad: {disability_id}")
             return patch_json(
                 SPORTS_SERVICE_URL,
                 f"/api/disabilities/{disability_id}/deactivate",
@@ -835,7 +835,7 @@ def create_server() -> MCPServer:
         )
         def reactivar_discapacidad(disability_id: int) -> dict[str, Any]:
             """PATCH /api/disabilities/{id}/activate en ink-ms-sports."""
-            print(f"👉 [MCP Tool] Ejecutando reactivar_discapacidad: {disability_id}")
+            print(f" [MCP Tool] Ejecutando reactivar_discapacidad: {disability_id}")
             return patch_json(
                 SPORTS_SERVICE_URL,
                 f"/api/disabilities/{disability_id}/activate",
@@ -897,12 +897,12 @@ def create_server() -> MCPServer:
 def main() -> None:
     """Punto de entrada principal para ejecutar el servidor MCP."""
     if AGENT_ROLE not in ROLES_VALIDOS:
-        print(f"❌ AGENT_ROLE '{AGENT_ROLE}' no válido. Opciones: {sorted(ROLES_VALIDOS)}")
+        print(f" AGENT_ROLE '{AGENT_ROLE}' no válido. Opciones: {sorted(ROLES_VALIDOS)}")
         sys.exit(1)
 
     server = create_server()
     print(
-        f"🚀 Iniciando servidor MCP '{server.name}' v{server.version} "
+        f" Iniciando servidor MCP '{server.name}' v{server.version} "
         f"en http://{HOST}:{PORT} (transporte: {TRANSPORT}, rol: {AGENT_ROLE})..."
     )
 
@@ -921,10 +921,10 @@ def main() -> None:
             except TypeError:
                 app = server.streamable_http_app()
         else:
-            print(f"❌ Transporte '{TRANSPORT}' no válido. Opciones: sse, streamable-http, stdio")
+            print(f" Transporte '{TRANSPORT}' no válido. Opciones: sse, streamable-http, stdio")
             sys.exit(1)
     except AttributeError as exc:
-        print(f"❌ Este SDK MCP no expone el transporte '{TRANSPORT}': {exc}")
+        print(f" Este SDK MCP no expone el transporte '{TRANSPORT}': {exc}")
         sys.exit(1)
 
     app = AuthCaptureMiddleware(app)

@@ -174,7 +174,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             reason: str = "Bloqueo administrativo",
             permanent: bool = True,
         ) -> dict[str, Any]:
-            print(f"👉 [MCP Tool] Ejecutando bloquear_usuario: {nombre_o_email}")
+            print(f" [MCP Tool] Ejecutando bloquear_usuario: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
                 return resuelto
@@ -201,7 +201,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             nombre_o_email: str,
             reason: str = "Desactivación administrativa",
         ) -> dict[str, Any]:
-            print(f"👉 [MCP Tool] Ejecutando desactivar_usuario: {nombre_o_email}")
+            print(f" [MCP Tool] Ejecutando desactivar_usuario: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
                 return resuelto
@@ -222,7 +222,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def activar_usuario(nombre_o_email: str) -> dict[str, Any]:
-            print(f"👉 [MCP Tool] Ejecutando activar_usuario: {nombre_o_email}")
+            print(f" [MCP Tool] Ejecutando activar_usuario: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
                 return resuelto
@@ -243,7 +243,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def eliminar_usuario(nombre_o_email: str) -> dict[str, Any]:
-            print(f"👉 [MCP Tool] Ejecutando eliminar_usuario: {nombre_o_email}")
+            print(f" [MCP Tool] Ejecutando eliminar_usuario: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
                 return resuelto
@@ -264,7 +264,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def asignar_rol(nombre_o_email: str, role_name: str) -> dict[str, Any]:
-            print(f"👉 [MCP Tool] Ejecutando asignar_rol: {nombre_o_email} -> {role_name}")
+            print(f" [MCP Tool] Ejecutando asignar_rol: {nombre_o_email} -> {role_name}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
                 return resuelto
@@ -289,7 +289,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def reemplazar_roles(nombre_o_email: str, roles_csv: str) -> dict[str, Any]:
-            print(f"👉 [MCP Tool] Ejecutando reemplazar_roles: {nombre_o_email}")
+            print(f" [MCP Tool] Ejecutando reemplazar_roles: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
                 return resuelto
@@ -318,7 +318,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             description="Catálogo de roles de la plataforma (admin): id, nombre y descripción.",
         )
         def listar_roles() -> dict[str, Any]:
-            print("👉 [MCP Tool] Ejecutando listar_roles")
+            print(" [MCP Tool] Ejecutando listar_roles")
             return get_json(USERS_SERVICE_URL, "/api/admin/users/roles")
 
     if activa("consultar_auditoria"):
@@ -334,7 +334,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             nombre_o_email: str = "",
             admin_email: str = "",
         ) -> dict[str, Any]:
-            print("👉 [MCP Tool] Ejecutando consultar_auditoria")
+            print(" [MCP Tool] Ejecutando consultar_auditoria")
             params: dict[str, Any] = {}
             if _texto(nombre_o_email):
                 resuelto = resolver_email_admin(nombre_o_email)
@@ -359,7 +359,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             description="Totales de usuarios visibles y activos (admin).",
         )
         def contar_usuarios() -> dict[str, Any]:
-            print("👉 [MCP Tool] Ejecutando contar_usuarios")
+            print(" [MCP Tool] Ejecutando contar_usuarios")
             total = get_json(USERS_SERVICE_URL, "/api/admin/users/count")
             activos = get_json(USERS_SERVICE_URL, "/api/admin/users/active/count")
             if not total.get("success"):
@@ -387,7 +387,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             end_date: str = "",
             module: str = "",
         ) -> dict[str, Any]:
-            print("👉 [MCP Tool] Ejecutando consultar_dashboard")
+            print(" [MCP Tool] Ejecutando consultar_dashboard")
             params = _params_dashboard(start_date, end_date, module)
             return get_json(
                 REPORTS_SERVICE_URL,
@@ -412,7 +412,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             end_date: str = "",
             module: str = "",
         ) -> dict[str, Any]:
-            print("👉 [MCP Tool] Ejecutando exportar_pdf_dashboard")
+            print(" [MCP Tool] Ejecutando exportar_pdf_dashboard")
             params = _params_dashboard(start_date, end_date, module)
             resumen = get_json(
                 REPORTS_SERVICE_URL,
@@ -453,7 +453,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             nombre_o_email: str = "",
             admin_email: str = "",
         ) -> dict[str, Any]:
-            print("👉 [MCP Tool] Ejecutando exportar_pdf_auditoria")
+            print(" [MCP Tool] Ejecutando exportar_pdf_auditoria")
             params: dict[str, Any] = {}
             if _texto(nombre_o_email):
                 resuelto = resolver_email_admin(nombre_o_email)
@@ -505,7 +505,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             required_materials: Optional[str] = None,
             is_active: Optional[bool] = None,
         ) -> dict[str, Any]:
-            print(f"👉 [MCP Tool] Ejecutando editar_deporte: {sport_id}")
+            print(f" [MCP Tool] Ejecutando editar_deporte: {sport_id}")
             if not sport_id:
                 return {"success": False, "via": "mcp", "error": "Indica un sport_id."}
             actual = get_json(SPORTS_SERVICE_URL, f"/api/sports/{sport_id}")
@@ -535,7 +535,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def eliminar_deporte(sport_id: int) -> dict[str, Any]:
-            print(f"👉 [MCP Tool] Ejecutando eliminar_deporte: {sport_id}")
+            print(f" [MCP Tool] Ejecutando eliminar_deporte: {sport_id}")
             if not sport_id:
                 return {"success": False, "via": "mcp", "error": "Indica un sport_id."}
             return delete_json(SPORTS_SERVICE_URL, f"/api/sports/{sport_id}")
@@ -556,7 +556,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             adaptations: str,
         ) -> dict[str, Any]:
             print(
-                f"👉 [MCP Tool] Ejecutando registrar_adaptacion: "
+                f" [MCP Tool] Ejecutando registrar_adaptacion: "
                 f"{sport_id}/{disability_id}"
             )
             if not sport_id or not disability_id or not _texto(adaptations):
@@ -590,7 +590,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             adaptations: str,
         ) -> dict[str, Any]:
             print(
-                f"👉 [MCP Tool] Ejecutando editar_adaptacion: "
+                f" [MCP Tool] Ejecutando editar_adaptacion: "
                 f"{sport_id}/{disability_id}"
             )
             if not sport_id or not disability_id or not _texto(adaptations):
@@ -620,7 +620,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
         )
         def eliminar_adaptacion(sport_id: int, disability_id: int) -> dict[str, Any]:
             print(
-                f"👉 [MCP Tool] Ejecutando eliminar_adaptacion: "
+                f" [MCP Tool] Ejecutando eliminar_adaptacion: "
                 f"{sport_id}/{disability_id}"
             )
             if not sport_id or not disability_id:
