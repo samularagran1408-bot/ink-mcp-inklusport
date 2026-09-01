@@ -21,6 +21,10 @@ TIMEOUT_SEGUNDOS = 15.0
 
 
 def _headers() -> Optional[dict[str, str]]:
+    """Arma el header Authorization si el request MCP trajo un JWT.
+
+    Sin token devuelve None para no enviar Authorization vacío a Users/Sports.
+    """
     auth = get_authorization()
     if not auth:
         return None
@@ -34,7 +38,11 @@ def request_json(
     params: Optional[dict[str, Any]] = None,
     json_body: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    """Llama un microservicio y siempre devuelve un dict con success/via."""
+    """Llama un microservicio REST y siempre devuelve un dict con success/via.
+
+    Nunca lanza: si el servicio está caído, el HTTP no es 2xx o el cuerpo no
+    es JSON, encapsula el fallo para que la tool MCP pueda explicarlo al usuario.
+    """
     url = f"{base_url.rstrip('/')}{path}"
     verbo = method.upper()
     headers = _headers()
@@ -102,20 +110,25 @@ def get_json(
     path: str,
     params: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
+    """Consulta un recurso (GET) y devuelve el JSON envuelto en success/via."""
     return request_json("GET", base_url, path, params=params)
 
 
 def post_json(base_url: str, path: str, json_body: dict[str, Any]) -> dict[str, Any]:
+    """Crea o dispara una acción (POST) en el microservicio indicado."""
     return request_json("POST", base_url, path, json_body=json_body)
 
 
 def put_json(base_url: str, path: str, json_body: dict[str, Any]) -> dict[str, Any]:
+    """Reemplaza un recurso (PUT) y normaliza la respuesta."""
     return request_json("PUT", base_url, path, json_body=json_body)
 
 
 def patch_json(base_url: str, path: str, json_body: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """Aplica un cambio parcial (PATCH), por ejemplo activar o desactivar."""
     return request_json("PATCH", base_url, path, json_body=json_body)
 
 
 def delete_json(base_url: str, path: str) -> dict[str, Any]:
+    """Elimina un recurso (DELETE) y devuelve success/via aunque el cuerpo esté vacío."""
     return request_json("DELETE", base_url, path)

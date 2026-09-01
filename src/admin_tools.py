@@ -14,6 +14,7 @@ REPORTS_SERVICE_URL = ""
 
 
 def configure(users_url: str, sports_url: str, reports_url: str) -> None:
+    """Fija las URLs de Users, Sports y Reports que usarán las tools de admin."""
     global USERS_SERVICE_URL, SPORTS_SERVICE_URL, REPORTS_SERVICE_URL
     USERS_SERVICE_URL = users_url
     SPORTS_SERVICE_URL = sports_url
@@ -21,14 +22,17 @@ def configure(users_url: str, sports_url: str, reports_url: str) -> None:
 
 
 def _texto(valor: Optional[str]) -> str:
+    """Quita espacios; None o vacío quedan como cadena vacía."""
     return (valor or "").strip()
 
 
 def _email_seg(email: str) -> str:
+    """Codifica el email para usarlo en la ruta HTTP sin romper caracteres especiales."""
     return quote(_texto(email), safe="")
 
 
 def _como_lista(datos: Any) -> list:
+    """Normaliza respuestas paginadas o envueltas a una lista de elementos."""
     if isinstance(datos, list):
         return datos
     if isinstance(datos, dict):
@@ -40,6 +44,7 @@ def _como_lista(datos: Any) -> list:
 
 
 def _es_verdadero(valor: Any) -> bool:
+    """Interpreta bools, números y textos tipo 'true'/'sí' como verdadero."""
     if isinstance(valor, bool):
         return valor
     if isinstance(valor, (int, float)):
@@ -50,6 +55,7 @@ def _es_verdadero(valor: Any) -> bool:
 
 
 def _usuario_activo(usuario: dict) -> bool:
+    """True si el usuario no está marcado inactivo (isActive falso o 'false')."""
     valor = usuario.get("isActive")
     if valor is False or valor in (0, "0", "false", "False", "FALSE"):
         return False
@@ -60,7 +66,11 @@ def listar_usuarios_filtrados(
     solo_activos: bool = False,
     solo_inactivos: bool = False,
 ) -> dict[str, Any]:
-    """GET /api/admin/users, /active o /inactive, con filtro de seguridad."""
+    """GET /api/admin/users, /active o /inactive, y refiltra en cliente por isActive.
+
+    El backend a veces mezcla estados; el filtro extra evita listar activos
+    cuando pidieron inactivos (y viceversa).
+    """
     if _es_verdadero(solo_inactivos):
         ruta = "/api/admin/users/inactive"
         filtro = "inactivos"
@@ -90,7 +100,10 @@ def listar_usuarios_filtrados(
 
 
 def resolver_email_admin(nombre_o_email: str) -> dict[str, Any]:
-    """Resuelve un usuario admin por email o nombre visible."""
+    """Convierte nombre visible o email a un único email de admin.
+
+    Si hay varios homónimos, devuelve candidatos para que el llamador elija.
+    """
     clave = _texto(nombre_o_email)
     if not clave:
         return {
@@ -145,6 +158,7 @@ def resolver_email_admin(nombre_o_email: str) -> dict[str, Any]:
 
 
 def _params_dashboard(start_date: str, end_date: str, module: str) -> dict[str, Any]:
+    """Arma query params opcionales (fechas y módulo) para el dashboard de Reports."""
     params: dict[str, Any] = {}
     if _texto(start_date):
         params["startDate"] = _texto(start_date)
@@ -156,7 +170,7 @@ def _params_dashboard(start_date: str, end_date: str, module: str) -> dict[str, 
 
 
 def register(server: Any, activa: Callable[[str], bool]) -> None:
-    """Registra tools de administración en el servidor MCP."""
+    """Registra en el servidor MCP las tools de admin que `activa(nombre)` permita."""
 
     if activa("bloquear_usuario"):
 
@@ -174,6 +188,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             reason: str = "Bloqueo administrativo",
             permanent: bool = True,
         ) -> dict[str, Any]:
+            """Resuelve el usuario por nombre/email y POST /block en ink-ms-users."""
             print(f" [MCP Tool] Ejecutando bloquear_usuario: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
@@ -201,6 +216,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             nombre_o_email: str,
             reason: str = "Desactivación administrativa",
         ) -> dict[str, Any]:
+            """Desactiva la cuenta (POST /deactivate) sin borrarla."""
             print(f" [MCP Tool] Ejecutando desactivar_usuario: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
@@ -222,6 +238,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def activar_usuario(nombre_o_email: str) -> dict[str, Any]:
+            """Activa o desbloquea al usuario (POST /activate) tras resolver nombre/email."""
             print(f" [MCP Tool] Ejecutando activar_usuario: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
@@ -243,6 +260,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def eliminar_usuario(nombre_o_email: str) -> dict[str, Any]:
+            """Baja lógica del usuario (DELETE admin) para que deje de listarse."""
             print(f" [MCP Tool] Ejecutando eliminar_usuario: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
@@ -264,6 +282,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def asignar_rol(nombre_o_email: str, role_name: str) -> dict[str, Any]:
+            """Añade un rol extra (POST /roles) sin quitar los que ya tenía."""
             print(f" [MCP Tool] Ejecutando asignar_rol: {nombre_o_email} -> {role_name}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
@@ -289,6 +308,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def reemplazar_roles(nombre_o_email: str, roles_csv: str) -> dict[str, Any]:
+            """Sustituye todos los roles del usuario (PUT /roles) a partir de una lista CSV."""
             print(f" [MCP Tool] Ejecutando reemplazar_roles: {nombre_o_email}")
             resuelto = resolver_email_admin(nombre_o_email)
             if not resuelto.get("success"):
@@ -318,6 +338,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             description="Catálogo de roles de la plataforma (admin): id, nombre y descripción.",
         )
         def listar_roles() -> dict[str, Any]:
+            """Devuelve el catálogo de roles de la plataforma (GET /admin/users/roles)."""
             print(" [MCP Tool] Ejecutando listar_roles")
             return get_json(USERS_SERVICE_URL, "/api/admin/users/roles")
 
@@ -334,6 +355,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             nombre_o_email: str = "",
             admin_email: str = "",
         ) -> dict[str, Any]:
+            """Lista logs de auditoría, filtrables por usuario objetivo o admin."""
             print(" [MCP Tool] Ejecutando consultar_auditoria")
             params: dict[str, Any] = {}
             if _texto(nombre_o_email):
@@ -359,6 +381,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             description="Totales de usuarios visibles y activos (admin).",
         )
         def contar_usuarios() -> dict[str, Any]:
+            """Devuelve totales de usuarios visibles y activos (dos GET de conteo)."""
             print(" [MCP Tool] Ejecutando contar_usuarios")
             total = get_json(USERS_SERVICE_URL, "/api/admin/users/count")
             activos = get_json(USERS_SERVICE_URL, "/api/admin/users/active/count")
@@ -387,6 +410,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             end_date: str = "",
             module: str = "",
         ) -> dict[str, Any]:
+            """Consulta métricas del dashboard en ink-ms-reports (GET /api/dashboard)."""
             print(" [MCP Tool] Ejecutando consultar_dashboard")
             params = _params_dashboard(start_date, end_date, module)
             return get_json(
@@ -412,6 +436,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             end_date: str = "",
             module: str = "",
         ) -> dict[str, Any]:
+            """Prepara el resumen del dashboard y el enlace de descarga PDF."""
             print(" [MCP Tool] Ejecutando exportar_pdf_dashboard")
             params = _params_dashboard(start_date, end_date, module)
             resumen = get_json(
@@ -453,6 +478,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             nombre_o_email: str = "",
             admin_email: str = "",
         ) -> dict[str, Any]:
+            """Prepara el PDF de logs de auditoría y el enlace de descarga."""
             print(" [MCP Tool] Ejecutando exportar_pdf_auditoria")
             params: dict[str, Any] = {}
             if _texto(nombre_o_email):
@@ -505,6 +531,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             required_materials: Optional[str] = None,
             is_active: Optional[bool] = None,
         ) -> dict[str, Any]:
+            """Lee el deporte, mezcla los campos enviados y lo actualiza (PUT)."""
             print(f" [MCP Tool] Ejecutando editar_deporte: {sport_id}")
             if not sport_id:
                 return {"success": False, "via": "mcp", "error": "Indica un sport_id."}
@@ -535,6 +562,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def eliminar_deporte(sport_id: int) -> dict[str, Any]:
+            """Borra un deporte del catálogo (DELETE /api/sports/{id})."""
             print(f" [MCP Tool] Ejecutando eliminar_deporte: {sport_id}")
             if not sport_id:
                 return {"success": False, "via": "mcp", "error": "Indica un sport_id."}
@@ -555,6 +583,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             disability_id: int,
             adaptations: str,
         ) -> dict[str, Any]:
+            """Crea la relación deporte-discapacidad con el texto de adaptaciones."""
             print(
                 f" [MCP Tool] Ejecutando registrar_adaptacion: "
                 f"{sport_id}/{disability_id}"
@@ -589,6 +618,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             disability_id: int,
             adaptations: str,
         ) -> dict[str, Any]:
+            """Actualiza el texto de una adaptación ya registrada (PUT)."""
             print(
                 f" [MCP Tool] Ejecutando editar_adaptacion: "
                 f"{sport_id}/{disability_id}"
@@ -619,6 +649,7 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             ),
         )
         def eliminar_adaptacion(sport_id: int, disability_id: int) -> dict[str, Any]:
+            """Elimina la adaptación deporte-discapacidad (DELETE)."""
             print(
                 f" [MCP Tool] Ejecutando eliminar_adaptacion: "
                 f"{sport_id}/{disability_id}"

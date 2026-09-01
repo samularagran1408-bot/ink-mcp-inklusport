@@ -44,6 +44,7 @@ PRUEBAS = [
 
 
 def _texto(resultado) -> str:
+    """Extrae el texto de la respuesta de una tool MCP para imprimirlo."""
     if resultado.content:
         return resultado.content[0].text
     return str(resultado)
@@ -99,6 +100,7 @@ async def run_client_tests(base_url: str = DEFAULT_URL) -> bool:
 
 
 def main() -> None:
+    """Arranca las pruebas contra la URL del .env o la pasada por argumento."""
     server_url = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_URL
     success = asyncio.run(run_client_tests(server_url))
     sys.exit(0 if success else 1)
