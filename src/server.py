@@ -246,12 +246,12 @@ def create_server() -> MCPServer:
         @server.tool(
             name="listar_eventos_disponibles",
             description=(
-                "Lista solo los eventos activos y vigentes disponibles "
-                "para inscripción. No incluye cancelados ni pasados."
+                "Lista eventos vigentes para inscripción: draft (recién creados) "
+                "y active. No incluye cancelados, finalizados ni pasados."
             ),
         )
         def listar_eventos_disponibles() -> dict[str, Any]:
-            """Lista solo eventos activos y vigentes para inscribirse."""
+            """Lista eventos draft y active vigentes para inscribirse."""
             print(" [MCP Tool] Ejecutando listar_eventos_disponibles")
             return get_json(SPORTS_SERVICE_URL, "/api/events/available")
 
@@ -370,7 +370,7 @@ def create_server() -> MCPServer:
         @server.tool(
             name="consultar_calendario_eventos",
             description=(
-                "Calendario de eventos activos. from_date y to_date son "
+                "Calendario de eventos draft y active. from_date y to_date son "
                 "opcionales (YYYY-MM-DD). Si el rango no tiene eventos, "
                 "devuelve lista vacía."
             ),
@@ -379,7 +379,7 @@ def create_server() -> MCPServer:
             from_date: str = "",
             to_date: str = "",
         ) -> dict[str, Any]:
-            """Calendario de eventos activos; from_date/to_date filtran el rango."""
+            """Calendario de eventos visibles; from_date/to_date filtran el rango."""
             print(" [MCP Tool] Ejecutando consultar_calendario_eventos")
             params: dict[str, Any] = {}
             if _texto(from_date):
