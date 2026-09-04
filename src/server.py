@@ -21,7 +21,7 @@ from starlette.responses import JSONResponse
 
 import admin_tools
 from auth_ctx import AuthCaptureMiddleware, get_authorization
-from ms_client import get_json, patch_json, post_json, put_json
+from ms_client import delete_json, get_json, patch_json, post_json, put_json
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -76,6 +76,7 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "consultar_usuario",
         "consultar_inscripciones",
         "inscribirse_evento",
+        "cancelar_inscripcion",
         "listar_adaptaciones_deporte",
     ],
     "entrenador": [
@@ -85,6 +86,9 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "consultar_calendario_eventos",
         "listar_deportes",
         "consultar_usuario",
+        "consultar_inscripciones",
+        "inscribirse_evento",
+        "cancelar_inscripcion",
         "listar_rutinas_publicadas",
         "listar_adaptaciones_deporte",
         "listar_rutinas_entrenador",
@@ -113,6 +117,7 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "consultar_discapacidad",
         "consultar_inscripciones",
         "inscribirse_evento",
+        "cancelar_inscripcion",
         "listar_adaptaciones_deporte",
         *TOOLS_ADAPTACIONES_ESCRITURA,
         *TOOLS_REPORTES,
@@ -126,6 +131,7 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "cancelar_evento",
         "consultar_calendario_eventos",
         "inscribirse_evento",
+        "cancelar_inscripcion",
         "listar_deportes",
         "consultar_usuario",
         "consultar_roles_por_email",
@@ -158,6 +164,7 @@ TOOLS_POR_ROL: dict[str, list[str]] = {
         "cancelar_evento",
         "consultar_calendario_eventos",
         "inscribirse_evento",
+        "cancelar_inscripcion",
         "listar_deportes",
         "consultar_usuario",
         "consultar_inscripciones",
@@ -411,6 +418,52 @@ def create_server() -> MCPServer:
                 "/api/registrations",
                 {"userId": _texto(user_id), "eventId": _texto(event_id)},
             )
+
+    if _activa("cancelar_inscripcion"):
+
+        @server.tool(
+            name="cancelar_inscripcion",
+            description=(
+                "Cancela la inscripción de un usuario a un evento. "
+                "Pasa registration_id, o event_id más user_id para resolverla."
+            ),
+        )
+        def cancelar_inscripcion(
+            registration_id: str = "",
+            event_id: str = "",
+            user_id: str = "",
+            event_name: str = "",
+        ) -> dict[str, Any]:
+            """DELETE /api/registrations/{id}. event_name solo sirve de contexto."""
+            rid = _texto(registration_id)
+            eid = _texto(event_id)
+            uid = _texto(user_id)
+            print(
+                f" [MCP Tool] Ejecutando cancelar_inscripcion: "
+                f"reg={rid or '-'} event={eid or _texto(event_name) or '-'} user={uid or '-'}"
+            )
+            if not rid and eid and uid:
+                consulta = get_json(
+                    SPORTS_SERVICE_URL,
+                    f"/api/registrations/user/{uid}",
+                )
+                if not consulta.get("success"):
+                    return consulta
+                datos = consulta.get("data")
+                lista = datos if isinstance(datos, list) else []
+                for reg in lista:
+                    if not isinstance(reg, dict):
+                        continue
+                    if str(reg.get("eventId") or "") == eid:
+                        rid = str(reg.get("id") or "").strip()
+                        break
+            if not rid:
+                return {
+                    "success": False,
+                    "via": "mcp",
+                    "error": "Indica registration_id, o event_id y user_id.",
+                }
+            return delete_json(SPORTS_SERVICE_URL, f"/api/registrations/{rid}")
 
     if _activa("listar_deportes"):
 
