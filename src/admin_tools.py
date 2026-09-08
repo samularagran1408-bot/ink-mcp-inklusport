@@ -26,6 +26,18 @@ def _texto(valor: Optional[str]) -> str:
     return (valor or "").strip()
 
 
+def _dificultad_deporte(valor: Optional[str]) -> str:
+    """Normaliza a bajo | medio | alto (enum de ink-ms-sports)."""
+    n = _texto(valor).lower()
+    if n in {"bajo", "baja", "principiante", "beginner", "easy", "low"}:
+        return "bajo"
+    if n in {"alto", "alta", "avanzado", "advanced", "hard", "high"}:
+        return "alto"
+    if not n:
+        return ""
+    return "medio"
+
+
 def _email_seg(email: str) -> str:
     """Codifica el email para usarlo en la ruta HTTP sin romper caracteres especiales."""
     return quote(_texto(email), safe="")
@@ -542,7 +554,11 @@ def register(server: Any, activa: Callable[[str], bool]) -> None:
             cuerpo = {
                 "name": _texto(name) if name is not None else base.get("name"),
                 "description": description if description is not None else base.get("description") or "",
-                "difficulty": difficulty if difficulty is not None else base.get("difficulty") or "",
+                "difficulty": (
+                    _dificultad_deporte(difficulty)
+                    if difficulty is not None
+                    else _dificultad_deporte(str(base.get("difficulty") or "medio"))
+                ),
                 "requiredMaterials": (
                     required_materials
                     if required_materials is not None

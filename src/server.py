@@ -205,6 +205,16 @@ def _texto(valor: Optional[str]) -> str:
     return (valor or "").strip()
 
 
+def _dificultad_deporte(valor: Optional[str]) -> str:
+    """Normaliza a bajo | medio | alto (enum de ink-ms-sports)."""
+    n = _texto(valor).lower()
+    if n in {"bajo", "baja", "principiante", "beginner", "easy", "low"}:
+        return "bajo"
+    if n in {"alto", "alta", "avanzado", "advanced", "hard", "high"}:
+        return "alto"
+    return "medio"
+
+
 def create_server() -> MCPServer:
     """Crea el servidor MCP y registra solo las tools permitidas por AGENT_ROLE.
 
@@ -700,7 +710,7 @@ def create_server() -> MCPServer:
             name="crear_deporte",
             description=(
                 "Crea un deporte en el catálogo. Requiere name (mínimo 3 caracteres). "
-                "Opcional: description, difficulty, required_materials. "
+                "Opcional: description, difficulty (bajo|medio|alto), required_materials. "
                 "Para entrenador o admin. Pide confirmación antes de ejecutar."
             ),
         )
@@ -719,7 +729,7 @@ def create_server() -> MCPServer:
                 {
                     "name": _texto(name),
                     "description": description,
-                    "difficulty": difficulty,
+                    "difficulty": _dificultad_deporte(difficulty),
                     "requiredMaterials": required_materials,
                     "isActive": is_active,
                 },
